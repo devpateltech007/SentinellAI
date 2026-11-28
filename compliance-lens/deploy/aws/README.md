@@ -25,6 +25,10 @@ starts the dashboard (on the server's 127.0.0.1:8000) and schedules a daily audi
 the stack says `CREATE_COMPLETE`.
 
 ## Install (someone with admin rights in the account)
+The server goes into the region's **default VPC**. If the account has none (the EC2
+launch page warns "no VPCs in this region"), create it first: VPC console → Actions →
+**Create default VPC**. The stack fails without it.
+
 Console: CloudFormation → **Create stack** → *Upload a template file* →
 `compliancelens-server.yaml` → fill in the form → tick the two acknowledgements (it
 creates IAM resources and uses a transform) → **Submit**.
