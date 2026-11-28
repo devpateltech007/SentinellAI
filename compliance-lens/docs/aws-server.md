@@ -9,9 +9,9 @@ can reach it from the internet: you open the dashboard through **AWS Session Man
 Cost: a `t4g.small` is about 2 cents an hour, plus a few cents a day for its disk while it
 exists. **Terminate it after testing.**
 
-Placeholders: `<ACCOUNT_ID>` is the 12-digit AWS account, `<YOUR_IAM_USER>` the IAM user
-that will open the dashboard (for example the one `aws login --profile compliancelens`
-signs in as).
+Placeholder: `<YOUR_IAM_USER>` is the read-only IAM user that will open the dashboard
+(the one `aws login --profile compliancelens` signs in as). An admin user doesn't need
+step 3: it can already open sessions.
 
 ## Part 1: the account admin (AWS console, about 10 minutes)
 
@@ -25,13 +25,20 @@ IAM → Roles → **Create role**
 ### 2. The server
 EC2 → **Launch instance** (region **us-east-1**)
 - Name: `compliancelens-server` (the access policy in step 3 relies on this name)
-- Image: **Ubuntu Server 24.04 LTS**, architecture **64-bit (Arm)**
+- Image: **Ubuntu Server 24.04 LTS**, architecture **64-bit (Arm)** (not a newer Ubuntu
+  the console may pick first: the setup was tested on 24.04)
 - Instance type: **t4g.small**
 - Key pair: **Proceed without a key pair** (Session Manager replaces SSH)
-- Network: default VPC, public subnet, auto-assign public IP **on** (for outbound
-  internet: GitHub, AWS APIs, the AI model). Security group: **no inbound rules**
-  (remove the suggested SSH rule).
-- Storage: **20 GiB** gp3
+- Network (**Edit**): the **default VPC**; Subnet **No preference** with Availability
+  Zone **us-east-1a** (not us-east-1e, which has no `t4g`); auto-assign public IP
+  **Enable** (for outbound internet: GitHub, AWS APIs, the AI model; nothing can connect
+  in). Security group: name it `compliancelens-server`, **no inbound rules** (remove the
+  suggested SSH rule).
+  - "Your account has no VPCs in this region": click **create a new default VPC** in that
+    warning (VPC → Actions → Create default VPC), then refresh.
+  - The launch fails with "no default subnet": VPC → Subnets → Actions → **Create default
+    subnet** → us-east-1a, then launch again.
+- Storage: **20 GiB** gp3, **encrypted** (the default 8 GiB is too small for the image)
 - Advanced details → IAM instance profile: **compliancelens-server-role**;
   Metadata version: **V2 only (token required)**
 - Launch. After a few minutes it shows under Systems Manager → Fleet Manager as online.
@@ -47,7 +54,7 @@ name `compliancelens-server-session`:
     {
       "Effect": "Allow",
       "Action": "ssm:StartSession",
-      "Resource": "arn:aws:ec2:us-east-1:<ACCOUNT_ID>:instance/*",
+      "Resource": "arn:aws:ec2:us-east-1:*:instance/*",
       "Condition": { "StringEquals": { "ssm:resourceTag/Name": "compliancelens-server" } }
     },
     {
@@ -55,22 +62,22 @@ name `compliancelens-server-session`:
       "Action": "ssm:StartSession",
       "Resource": [
         "arn:aws:ssm:us-east-1::document/AWS-StartPortForwardingSession",
-        "arn:aws:ssm:us-east-1:<ACCOUNT_ID>:document/SSM-SessionManagerRunShell"
+        "arn:aws:ssm:us-east-1:*:document/SSM-SessionManagerRunShell"
       ]
     },
     {
       "Effect": "Allow",
       "Action": ["ssm:TerminateSession", "ssm:ResumeSession"],
       "Resource": "arn:aws:ssm:*:*:session/${aws:username}-*"
-    },
-    {
-      "Effect": "Allow",
-      "Action": "ec2:DescribeInstances",
-      "Resource": "*"
     }
   ]
 }
 ```
+
+Paste it as it is: `*` stands for this account (the Name tag limits it to the one
+server), so there is no account ID to fill in; a `<...>` left in an ARN makes AWS refuse
+the policy with "failed legacy parsing". Finding the server (`ec2:DescribeInstances`)
+comes with the user's SecurityAudit policy.
 
 This lets the user run commands on that one server (it is how the software gets
 installed); it gives no other write access in the account. Remove the policy when the
