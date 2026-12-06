@@ -1,0 +1,77 @@
+<!doctype html>
+<meta charset="utf-8">
+<link rel="stylesheet" href="fig.css">
+<style>
+  .row { display: grid; grid-template-columns: 34px 1fr 290px; gap: 0 14px; align-items: center; }
+  .num span { width: 26px; height: 26px; border-radius: 50%; background: var(--blue); color: #fff;
+              font-size: 14px; font-weight: 700; display: grid; place-items: center; }
+  .step { background: var(--box); border: 1.5px solid var(--box-line); border-radius: 8px;
+          padding: 9px 13px; }
+  .step b { display: block; font-size: 17px; }
+  .step p { margin: 2px 0 0; font-size: 15px; color: var(--muted); }
+  .fail-note { border-left: 3px solid var(--fail); background: var(--fail-bg); border-radius: 0 6px 6px 0;
+               padding: 6px 10px; font-size: 14px; color: #5a1a15; }
+  .ok-note { border-left: 3px solid var(--line); background: #f5f5f2; border-radius: 0 6px 6px 0;
+             padding: 6px 10px; font-size: 14px; color: var(--muted); }
+  .arrow { height: 26px; position: relative; grid-column: 2; }
+  .arrow::before { content: ""; position: absolute; left: 50%; top: 2px; bottom: 7px;
+                   border-left: 2px solid var(--line); }
+  .arrow::after { content: ""; position: absolute; left: calc(50% - 6px); bottom: 1px;
+                  border: 6px solid transparent; border-top: 8px solid var(--line); border-bottom: 0; }
+  .lock { border: 2px dashed var(--blue); border-radius: 12px; padding: 30px 12px 12px; position: relative;
+          margin: 0 -12px; }
+  .lock > .tag { position: absolute; top: -12px; right: 16px; background: #fff; padding: 0 8px;
+                 font-size: 14px; font-weight: 700; color: var(--blue); }
+  .loop { border: 1.5px solid var(--box-line); background: #fbfbf9; border-radius: 10px; padding: 10px; }
+  .loop .head { font-size: 15px; font-weight: 700; margin-bottom: 8px; }
+  .chain { display: flex; align-items: stretch; gap: 0; }
+  .chain div.s { flex: 1; background: #fff; border: 1.5px solid var(--box-line); border-radius: 7px;
+                 padding: 6px 8px; font-size: 14px; line-height: 1.25; }
+  .chain div.s b { display: block; font-size: 15px; }
+  .chain i { flex: 0 0 18px; align-self: center; text-align: center; color: var(--line); font-style: normal;
+             font-size: 18px; }
+  .loopback { margin-top: 8px; font-size: 14px; color: var(--muted); }
+</style>
+<div id="fig">
+  <div class="row">
+    <div class="num"><span>1</span></div>
+    <div class="step"><b>Load and check the rulebook</b>
+      <p>Read once: the rules that run, the recorded hash and the saved copy come from the same file.</p></div>
+    <div class="fail-note">Invalid rule card: stop here. Nothing is recorded.</div>
+  </div>
+  <div class="row"><div></div><div class="arrow"></div><div></div></div>
+
+  <div class="lock">
+    <span class="tag">Audit lock held (one audit at a time: CLI, dashboard or experiment)</span>
+    <div class="row">
+      <div class="num"><span>2</span></div>
+      <div class="step"><b>Record the run as "running"; create its evidence folder</b></div>
+      <div class="ok-note">Progress events go to the dashboard from here on.</div>
+    </div>
+    <div class="row"><div></div><div class="arrow"></div><div></div></div>
+
+    <div class="row" style="align-items:start">
+      <div class="num" style="padding-top:10px"><span>3</span></div>
+      <div class="loop" style="grid-column: 2 / span 2">
+        <div class="head">For each rule, in rulebook order</div>
+        <div class="chain">
+          <div class="s"><b>Collect and judge</b>connector, then code check</div><i>&rarr;</i>
+          <div class="s"><b>Save document</b>the policy file it read</div><i>&rarr;</i>
+          <div class="s"><b>Screenshot</b>capture, stamp banner, save</div><i>&rarr;</i>
+          <div class="s"><b>AI check</b>if the rule has one</div><i>&rarr;</i>
+          <div class="s"><b>Write and record</b>evidence + meta files, result row</div>
+        </div>
+        <div class="loopback">&#8634; next rule. An unexpected error in one rule makes that rule
+          <span class="chip review">NEEDS REVIEW</span> with the error as its reason; the audit continues.</div>
+      </div>
+    </div>
+    <div class="row"><div></div><div class="arrow"></div><div></div></div>
+
+    <div class="row">
+      <div class="num"><span>4</span></div>
+      <div class="step"><b>Write the manifest, then mark the run "complete"</b>
+        <p>Totals recorded; "full" only if every rule in the rulebook ran, otherwise "partial".</p></div>
+      <div class="fail-note">Saving fails at any point: the run is marked "failed", so it never looks finished.</div>
+    </div>
+  </div>
+</div>

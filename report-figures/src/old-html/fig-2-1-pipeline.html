@@ -1,0 +1,107 @@
+<!doctype html>
+<meta charset="utf-8">
+<link rel="stylesheet" href="fig.css">
+<style>
+  .grid {
+    display: grid;
+    grid-template-columns: 34px 450px 36px 1fr;
+    align-items: stretch;
+  }
+  .head { font-size: 14px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em;
+          color: var(--muted); padding-bottom: 8px; }
+  .num { display: flex; align-items: center; }
+  .num span { width: 26px; height: 26px; border-radius: 50%; background: var(--blue); color: #fff;
+              font-size: 14px; font-weight: 700; display: grid; place-items: center; }
+  .step { background: var(--box); border: 1.5px solid var(--box-line); border-radius: 8px;
+          padding: 9px 13px; }
+  .step b { display: block; font-size: 17px; margin-bottom: 2px; }
+  .step p { margin: 0; font-size: 15px; color: var(--muted); }
+  .input { background: #fff; border-style: dashed; }
+  .link { position: relative; }
+  .link::before { content: ""; position: absolute; left: 4px; right: 4px; top: 50%;
+                  border-top: 1.5px dotted var(--line); }
+  .ex { border: 1.5px dashed var(--blue); background: var(--blue-soft); border-radius: 8px;
+        padding: 9px 12px; font-size: 15px; display: flex; align-items: center; }
+  .ex code { font-size: 13.5px; white-space: nowrap; }
+  .arrow { height: 28px; position: relative; }
+  .arrow::before { content: ""; position: absolute; left: 50%; top: 2px; bottom: 7px;
+                   border-left: 2px solid var(--line); }
+  .arrow::after { content: ""; position: absolute; left: calc(50% - 6px); bottom: 1px;
+                  border: 6px solid transparent; border-top: 8px solid var(--line);
+                  border-bottom: 0; }
+  .chips { margin-top: 6px; display: flex; flex-wrap: wrap; gap: 5px; }
+  .chips span { font-size: 13px; background: #fff; border: 1px solid var(--box-line);
+                border-radius: 12px; padding: 1px 9px; }
+  .split { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+</style>
+<div id="fig">
+  <div class="grid">
+    <div></div><div class="head">Pipeline step</div><div></div>
+    <div class="head">Running example: AWS-02</div>
+
+    <div></div>
+    <div class="step input"><b>Rulebook</b><p>19 rule cards in one YAML file</p></div>
+    <div></div><div></div>
+
+    <div></div><div class="arrow"></div><div></div><div></div>
+
+    <div class="num"><span>1</span></div>
+    <div class="step"><b>Rule engine</b>
+      <p>Reads the rulebook and validates every card before anything is recorded.</p></div>
+    <div class="link"></div>
+    <div class="ex"><span>Loads the AWS-02 card: collector <code>aws.users_without_mfa</code>,
+      check <code>count == 0</code></span></div>
+
+    <div></div><div class="arrow"></div><div></div><div></div>
+
+    <div class="num"><span>2</span></div>
+    <div class="step"><b>Connectors (read-only)</b>
+      <p>Collect the evidence for each rule; they never decide a verdict.</p>
+      <div class="chips"><span>AWS</span><span>GitHub</span><span>HR list</span>
+        <span>Policy documents</span><span>Browser (screenshots)</span></div></div>
+    <div class="link"></div>
+    <div class="ex"><span>Lists console users without MFA:
+      <code>{"count": 1, "users": ["intern-bob"]}</code>
+      and captures the IAM Users page</span></div>
+
+    <div></div><div class="arrow"></div><div></div><div></div>
+
+    <div class="num"><span>3</span></div>
+    <div class="step"><b>Evidence store</b>
+      <p>Saves every file in the run's folder with its SHA-256 hash, listed in a manifest.</p></div>
+    <div class="link"></div>
+    <div class="ex"><span><code>AWS-02.json</code>, <code>AWS-02.png</code> and
+      <code>AWS-02.meta.json</code>, each hashed</span></div>
+
+    <div></div><div class="arrow"></div><div></div><div></div>
+
+    <div class="num"><span>4</span></div>
+    <div class="step"><b>Evaluator</b>
+      <p>Decides <span class="chip pass">PASS</span> <span class="chip fail">FAIL</span> or
+        <span class="chip review">NEEDS REVIEW</span> with a reason: code first, then AI,
+        then a person.</p></div>
+    <div class="link"></div>
+    <div class="ex"><span><code>count = 1</code>, expected <code>== 0</code>
+      &rarr; <span class="chip fail">FAIL</span>, naming intern-bob</span></div>
+
+    <div></div><div class="arrow"></div><div></div><div></div>
+
+    <div class="num"><span>5</span></div>
+    <div class="step"><b>Results database (SQLite)</b>
+      <p>Records the run, every verdict, every AI answer and every human review.</p></div>
+    <div class="link"></div>
+    <div class="ex"><span>One result row: AWS-02, FAIL, method <code>code</code>, evidence hashes</span></div>
+
+    <div></div><div class="arrow"></div><div></div><div></div>
+
+    <div class="num"><span>6</span></div>
+    <div class="split">
+      <div class="step"><b>Dashboard</b>
+        <p>Read results, review NEEDS REVIEW, compare runs.</p></div>
+      <div class="step"><b>Audit report</b>
+        <p>HTML or PDF, built from one finished run.</p></div>
+    </div>
+    <div class="link"></div>
+    <div class="ex"><span>Shown first among the failures, with its suggested fix</span></div>
+  </div>
+</div>

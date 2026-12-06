@@ -1,0 +1,46 @@
+<!doctype html>
+<meta charset="utf-8">
+<link rel="stylesheet" href="fig.css">
+<style>
+  .tree { border: 1.5px solid var(--box-line); border-radius: 10px; overflow: hidden; }
+  .row { display: grid; grid-template-columns: 400px 1fr; align-items: baseline;
+         border-top: 1px solid #efeee9; }
+  .row:first-child { border-top: 0; }
+  .p { font-family: var(--mono); font-size: 14.5px; white-space: pre; padding: 4px 14px;
+       background: #fbfbf9; align-self: stretch; }
+  .n { font-size: 14.5px; color: var(--muted); padding: 4px 14px; }
+  .dir .p { font-weight: 700; }
+  .grp { background: #ecebe6; font-size: 13px; font-weight: 700; letter-spacing: 0.05em;
+         text-transform: uppercase; color: var(--muted); padding: 5px 14px; border-top: 1px solid #e0dfd8; }
+  .hash { color: var(--blue); font-weight: 700; }
+</style>
+<div id="fig">
+  <div class="tree">
+    <div class="row dir"><div class="p">evidence/</div><div class="n"></div></div>
+    <div class="row dir"><div class="p">└─ &lt;date&gt;/</div><div class="n">one folder per day (UTC), e.g. 2026-10-20</div></div>
+    <div class="row dir"><div class="p">   └─ &lt;run&gt;/</div><div class="n">one folder per run, e.g. run-0042</div></div>
+
+    <div class="grp">A rule judged by code (AWS-02)</div>
+    <div class="row"><div class="p">      ├─ AWS-02.json</div><div class="n">raw API data, exactly as the connector returned it</div></div>
+    <div class="row"><div class="p">      ├─ AWS-02.meta.json</div><div class="n">verdict, reason, method, and the hashes of this rule's files</div></div>
+    <div class="row"><div class="p">      ├─ AWS-02.png</div><div class="n">screenshot with the ComplianceLens banner</div></div>
+    <div class="row"><div class="p">      ├─ AWS-02.ai-input.png</div><div class="n">picture sent to the AI (only with <code>--cross-check</code>)</div></div>
+    <div class="row"><div class="p">      ├─ AWS-02.crosscheck.json</div><div class="n">the AI's cross-check answer; never changes the verdict</div></div>
+
+    <div class="grp">A rule judged by AI from a screenshot (GH-07)</div>
+    <div class="row"><div class="p">      ├─ GH-07.json, GH-07.meta.json</div><div class="n">what was collected, and the verdict</div></div>
+    <div class="row"><div class="p">      ├─ GH-07.png, GH-07.ai-input.png</div><div class="n">the screenshot, and the exact picture the AI read</div></div>
+    <div class="row"><div class="p">      ├─ GH-07.ai.json</div><div class="n">the AI's full answer, which decides the verdict</div></div>
+
+    <div class="grp">A rule judged by AI from a policy document (DOC-02)</div>
+    <div class="row"><div class="p">      ├─ DOC-02.json, DOC-02.meta.json</div><div class="n">what was collected, and the verdict</div></div>
+    <div class="row"><div class="p">      ├─ DOC-02.source.md</div><div class="n">the policy document, saved from the very bytes that were read</div></div>
+    <div class="row"><div class="p">      ├─ DOC-02.ai.json</div><div class="n">the AI's full answer, including its quote</div></div>
+    <div class="row"><div class="p">      ├─ …</div><div class="n">the same kinds of file for the other 16 rules</div></div>
+
+    <div class="grp">For the whole run</div>
+    <div class="row"><div class="p">      ├─ rulebook.yaml</div><div class="n">copy of the rulebook exactly as the run read it</div></div>
+    <div class="row"><div class="p">      ├─ run-context.json</div><div class="n">settings and what was audited (runs since V6)</div></div>
+    <div class="row"><div class="p">      └─ manifest.json</div><div class="n">written last: every other file with its <span class="hash">SHA-256</span>; its own hash is in the database</div></div>
+  </div>
+</div>

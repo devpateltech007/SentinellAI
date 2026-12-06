@@ -1,0 +1,123 @@
+<!doctype html>
+<meta charset="utf-8">
+<link rel="stylesheet" href="fig.css">
+<style>
+  .canvas { position: relative; display: grid; grid-template-columns: 262px 262px 262px;
+            column-gap: 46px; row-gap: 22px; }
+  .tbl { border: 1.5px solid var(--box-line); border-radius: 8px; overflow: hidden; background: #fff;
+         align-self: start; position: relative; z-index: 1; }
+  .tbl h3 { margin: 0; padding: 7px 10px 6px; font-size: 16px; background: #ecebe6;
+            font-family: var(--mono); }
+  .tbl h3 small { display: block; font-family: "Helvetica Neue", Arial, sans-serif; font-weight: 400;
+                  font-size: 13px; color: var(--muted); margin-top: 1px; }
+  .r { display: flex; gap: 6px; align-items: baseline; padding: 3px 10px; font-size: 13.5px;
+       border-top: 1px solid #efeee9; }
+  .r code { font-size: 13px; color: var(--ink); }
+  .r .d { color: var(--muted); font-size: 12.5px; }
+  .tag { font-size: 10.5px; font-weight: 700; border-radius: 3px; padding: 0 4px; flex: none; }
+  .pk { background: #fff1c7; color: #7a5a00; }
+  .fk { background: var(--blue-soft); color: #1f5fae; }
+  .rule { padding: 6px 10px; font-size: 12.5px; font-style: italic; color: var(--fail);
+          background: #fdf6f5; border-top: 1px solid #f1d9d6; }
+  svg.links { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; z-index: 2;
+              pointer-events: none; }
+  .foot { margin-top: 14px; font-size: 13.5px; color: var(--muted); }
+</style>
+<div id="fig">
+  <div class="canvas" id="canvas">
+    <div class="tbl" style="grid-column:1;grid-row:2">
+      <h3>runs<small>one row per audit</small></h3>
+      <div class="r" id="runs-id"><span class="tag pk">PK</span><code>id</code></div>
+      <div class="r"><code>started_at, finished_at</code></div>
+      <div class="r"><code>status</code><span class="d">running | complete | failed</span></div>
+      <div class="r"><code>scope</code><span class="d">full | partial</span></div>
+      <div class="r"><code>tool_version</code></div>
+      <div class="r"><code>rules_sha256, manifest_sha256</code></div>
+      <div class="r"><code>pass/fail/review_count</code></div>
+      <div class="r"><code>ai_calls, ai_cost_usd</code></div>
+      <div class="rule">A finished run is never edited</div>
+    </div>
+
+    <div class="tbl" style="grid-column:1;grid-row:1">
+      <h3>ai_cache<small>accepted AI answers, reused</small></h3>
+      <div class="r"><span class="tag pk">PK</span><code>cache_key</code></div>
+      <div class="r" style="padding-left:16px"><span class="d">evidence + rule wording + model + prompt version</span></div>
+      <div class="r"><code>kind</code><span class="d">document | screenshot</span></div>
+      <div class="r"><code>rule_id, model</code></div>
+      <div class="r"><code>answer_json</code></div>
+      <div class="r" id="cache-fk"><span class="tag fk">FK</span><code>source_result_id</code></div>
+    </div>
+
+    <div class="tbl" style="grid-column:2;grid-row:1 / span 2">
+      <h3>results<small>one row per rule in a run</small></h3>
+      <div class="r" id="results-id"><span class="tag pk">PK</span><code>id</code></div>
+      <div class="r" id="results-fk"><span class="tag fk">FK</span><code>run_id</code></div>
+      <div class="r"><code>rule_id</code><span class="d">unique per run</span></div>
+      <div class="r"><code>verdict</code><span class="d">PASS | FAIL | NEEDS REVIEW</span></div>
+      <div class="r"><code>method, reason</code></div>
+      <div class="r"><code>confidence</code></div>
+      <div class="r"><code>evidence_path, sha256</code></div>
+      <div class="r"><code>meta_path, meta_sha256</code></div>
+      <div class="r"><code>screenshot_status</code></div>
+      <div class="r"><code>screenshot_path, _sha256</code></div>
+      <div class="r"><code>source_path, source_sha256</code></div>
+      <div class="r" style="padding-left:16px"><span class="d">the policy document that was read</span></div>
+      <div class="rule">Never edited or deleted</div>
+    </div>
+
+    <div class="tbl" style="grid-column:3;grid-row:1">
+      <h3>overrides<small>one row per human review</small></h3>
+      <div class="r"><span class="tag pk">PK</span><code>id</code></div>
+      <div class="r" id="ov-fk"><span class="tag fk">FK</span><code>result_id</code></div>
+      <div class="r"><code>new_verdict</code></div>
+      <div class="r"><code>reviewer, note</code></div>
+      <div class="r"><code>created_at</code></div>
+      <div class="rule">Append-only: never edited or deleted; reviewer and note required</div>
+    </div>
+
+    <div class="tbl" style="grid-column:3;grid-row:2">
+      <h3>ai_evaluations<small>one row per AI answer</small></h3>
+      <div class="r"><span class="tag pk">PK</span><code>id</code></div>
+      <div class="r" id="ai-fk"><span class="tag fk">FK</span><code>result_id</code></div>
+      <div class="r"><code>role</code><span class="d">primary | cross_check</span></div>
+      <div class="r"><code>model_verdict</code><span class="d">PASS | FAIL | UNSURE</span></div>
+      <div class="r"><code>confidence, observed</code></div>
+      <div class="r"><code>quote, reason</code></div>
+      <div class="r"><code>model, prompt_version</code></div>
+      <div class="r"><code>cost_usd, elapsed_ms</code></div>
+      <div class="r"><code>from_cache</code></div>
+    </div>
+    <svg class="links" id="links"></svg>
+  </div>
+  <div class="foot">SQLite, schema version 4, foreign keys on, write-ahead log.
+    <span style="color:var(--fail);font-style:italic">Red notes</span> are enforced by triggers in
+    the database itself. PK = primary key, FK = foreign key; each line joins a foreign key to the
+    row it points to (many to one).</div>
+</div>
+<script>
+  // Draw each foreign key -> primary key link as an elbow line in the gap between columns.
+  const c = document.getElementById("canvas").getBoundingClientRect();
+  const svg = document.getElementById("links");
+  const box = id => document.getElementById(id).getBoundingClientRect();
+  const NS = "http://www.w3.org/2000/svg";
+  svg.innerHTML = '<defs><marker id="m" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" ' +
+    'markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#2a78d6"/></marker></defs>';
+  function link(from, fromSide, to, toSide, midX) {
+    const a = box(from), b = box(to);
+    const ax = (fromSide === "left" ? a.left : a.right) - c.left, ay = a.top + a.height / 2 - c.top;
+    const bx = (toSide === "left" ? b.left : b.right) - c.left, by = b.top + b.height / 2 - c.top;
+    const p = document.createElementNS(NS, "path");
+    p.setAttribute("d", `M${ax},${ay} H${midX} V${by} H${bx + (toSide === "left" ? -1 : 1)}`);
+    p.setAttribute("fill", "none"); p.setAttribute("stroke", "#2a78d6");
+    p.setAttribute("stroke-width", "2"); p.setAttribute("marker-end", "url(#m)");
+    svg.appendChild(p);
+    const d = document.createElementNS(NS, "circle");
+    d.setAttribute("cx", ax); d.setAttribute("cy", ay); d.setAttribute("r", "3.5");
+    d.setAttribute("fill", "#2a78d6"); svg.appendChild(d);
+  }
+  const col1Right = 262, col2Left = 262 + 46, col2Right = col2Left + 262, col3Left = col2Right + 46;
+  link("results-fk", "left", "runs-id", "right", col1Right + 32);
+  link("cache-fk", "right", "results-id", "left", col1Right + 14);
+  link("ov-fk", "left", "results-id", "right", col2Right + 23);
+  link("ai-fk", "left", "results-id", "right", col2Right + 23);
+</script>

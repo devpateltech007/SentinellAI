@@ -1,0 +1,96 @@
+<!doctype html>
+<meta charset="utf-8">
+<link rel="stylesheet" href="fig.css">
+<style>
+  svg { display: block; }
+  svg text { font-family: "Helvetica Neue", Helvetica, Arial, sans-serif; fill: var(--ink); }
+  .t { font-size: 17px; font-weight: 700; }
+  .s { font-size: 15px; fill: var(--muted); }
+  .m { font-family: var(--mono); font-size: 14px; fill: var(--ink); }
+  .lbl { font-size: 14px; font-weight: 700; fill: var(--muted); }
+  .box { fill: var(--box); stroke: var(--box-line); stroke-width: 1.5; }
+  .dec { fill: #fff; stroke: var(--line); stroke-width: 1.5; }
+  .rev { fill: var(--review-bg); stroke: #d9a43a; stroke-width: 1.5; }
+  .ln { fill: none; stroke: var(--line); stroke-width: 2; }
+  .dash { stroke-dasharray: 6 5; }
+  .p { fill: var(--pass); font-weight: 700; }
+  .f { fill: var(--fail); font-weight: 700; }
+  .r { fill: var(--review); font-weight: 700; }
+</style>
+<div id="fig">
+<svg width="864" height="592" viewBox="0 0 864 592">
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7"
+            orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#9c9b93"/></marker>
+  </defs>
+
+  <!-- start -->
+  <rect class="box" x="272" y="4" width="320" height="44" rx="8" style="fill:#fff;stroke-dasharray:6 4"/>
+  <text class="t" x="432" y="32" text-anchor="middle">Evidence collected for one rule</text>
+  <path class="ln" d="M432,48 V74" marker-end="url(#a)"/>
+
+  <!-- decision: API data? -->
+  <polygon class="dec" points="432,76 602,126 432,176 262,126"/>
+  <text class="t" x="432" y="121" text-anchor="middle">Does the rule have</text>
+  <text class="t" x="432" y="142" text-anchor="middle">API data?</text>
+
+  <path class="ln" d="M262,126 H150 V198" marker-end="url(#a)"/>
+  <text class="lbl" x="206" y="116" text-anchor="middle">Yes</text>
+  <path class="ln" d="M602,126 H704 V198" marker-end="url(#a)"/>
+  <text class="lbl" x="612" y="98">No: only a screenshot</text>
+  <text class="lbl" x="612" y="117">or a policy document</text>
+
+  <!-- code check -->
+  <rect class="box" x="20" y="200" width="260" height="96" rx="8"/>
+  <text class="t" x="36" y="228">Code check</text>
+  <text class="s" x="36" y="252">A field, an operator and a value</text>
+  <text class="m" x="36" y="278">AWS-02: count == 0</text>
+
+  <!-- AI check -->
+  <rect class="box" x="564" y="200" width="280" height="106" rx="8"/>
+  <text class="t" x="580" y="228">AI check</text>
+  <text class="s" x="580" y="252">Reads the picture or text against</text>
+  <text class="s" x="580" y="275">the rule's written PASS, FAIL and</text>
+  <text class="s" x="580" y="298">REVIEW conditions</text>
+
+  <!-- AI acceptance decision -->
+  <path class="ln" d="M704,306 V320" marker-end="url(#a)"/>
+  <polygon class="dec" points="704,322 844,372 704,422 564,372"/>
+  <text class="t" x="704" y="368" text-anchor="middle">Passes every check</text>
+  <text class="t" x="704" y="389" text-anchor="middle">in Table 4.3?</text>
+
+  <!-- NEEDS REVIEW -->
+  <rect class="rev" x="322" y="344" width="220" height="56" rx="8"/>
+  <text class="r" x="432" y="368" text-anchor="middle" style="font-size:17px">NEEDS REVIEW</text>
+  <text class="s" x="432" y="390" text-anchor="middle">with the reason recorded</text>
+
+  <path class="ln" d="M564,372 H545" marker-end="url(#a)"/>
+  <text class="lbl" x="553" y="414" text-anchor="middle">No</text>
+  <path class="ln dash" d="M280,248 H400 V341" marker-end="url(#a)"/>
+  <text class="lbl" x="290" y="221">Collection error</text>
+  <text class="lbl" x="290" y="239">or missing field</text>
+
+  <!-- outcomes -->
+  <path class="ln" d="M150,296 V448" marker-end="url(#a)"/>
+  <path class="ln" d="M432,400 V448" marker-end="url(#a)"/>
+  <path class="ln" d="M704,422 V448" marker-end="url(#a)"/>
+  <text class="lbl" x="716" y="438">Yes</text>
+
+  <rect class="box" x="20" y="450" width="260" height="84" rx="8"/>
+  <text x="36" y="478" style="font-size:17px"><tspan class="p">PASS</tspan><tspan class="t"> or </tspan><tspan class="f">FAIL</tspan><tspan class="t"> by code</tspan></text>
+  <text class="s" x="36" y="502">Exact, free, and the same</text>
+  <text class="s" x="36" y="520">answer every time</text>
+
+  <rect class="box" x="312" y="450" width="240" height="84" rx="8"/>
+  <text class="t" x="328" y="478">A person decides</text>
+  <text class="s" x="328" y="502">In the dashboard, with a</text>
+  <text class="s" x="328" y="520">note; reviews are never edited</text>
+
+  <rect class="box" x="564" y="450" width="280" height="84" rx="8"/>
+  <text x="580" y="478" style="font-size:17px"><tspan class="p">PASS</tspan><tspan class="t"> or </tspan><tspan class="f">FAIL</tspan><tspan class="t"> by AI</tspan></text>
+  <text class="s" x="580" y="502">Marked as AI, with the model</text>
+  <text class="s" x="580" y="520">and the quote it relied on</text>
+
+  <text class="s" x="432" y="578" text-anchor="middle" style="font-style:italic">No path makes PASS the default: every error or unclear answer ends in NEEDS REVIEW.</text>
+</svg>
+</div>
