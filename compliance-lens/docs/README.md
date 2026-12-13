@@ -15,6 +15,7 @@
 - [`images/`](images): the README's dashboard pictures, of the same made-up audit (`python scripts/make_screenshots.py`).
 - [`demo-script.md`](demo-script.md): the live demo, step by step, with its checklists, fallbacks and rehearsal log (V6).
 - [`aws-server.md`](aws-server.md): running ComplianceLens in Docker on a server in AWS with a read-only IAM role (V7, Docker plan stage 5).
+- [`aws-live-server.md`](aws-live-server.md): how the live demo server was actually built (no Docker: venv, systemd and Caddy for HTTPS).
 - Final presentation slides and a link to the 5-minute demo video.
 - The short reflection: limitations, lessons learned, future work.
 
