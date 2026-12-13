@@ -104,6 +104,9 @@ account ID in this file: the repository is public.
 - Saved AWS console logins last ~12 hours (stage 4): log in just before the test.
 - AWS cost (stage 5): a small instance for a few hours costs cents; terminate it after.
 
+- **Status (Dec 12):** stages 5 and 6 were never run live. The demo server (Dec 1–11) was
+  built by hand without Docker (venv, systemd, Caddy for HTTPS) and is deleted; its real
+  steps are in `compliance-lens/docs/aws-live-server.md`. Stage 7 was not started.
+
 **Not in this plan (later product work):** GitHub App instead of a token, a setup page
-instead of YAML/CSV files, evidence in S3, scheduled audits, logins from the dashboard,
-a one-click CloudFormation install.
+instead of YAML/CSV files, evidence in S3, logins from the dashboard.

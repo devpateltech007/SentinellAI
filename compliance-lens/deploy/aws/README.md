@@ -1,7 +1,8 @@
 # deploy/aws — one-click install on a server in your AWS account
 
 **Version:** V7 (Docker plan, stage 6). The manual version of the same setup, step by
-step, is [`docs/aws-server.md`](../../docs/aws-server.md).
+step, is [`docs/aws-server.md`](../../docs/aws-server.md). The live demo server was built
+neither way: see [`docs/aws-live-server.md`](../../docs/aws-live-server.md).
 
 | File | What it is |
 | --- | --- |
