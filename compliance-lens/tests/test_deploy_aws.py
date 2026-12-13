@@ -7,6 +7,7 @@ setup script's config and secrets steps are run for real on made-up values.
 
 import json
 import os
+import re
 import shutil
 import stat
 import subprocess
@@ -25,6 +26,7 @@ FREE_TEXT = [  # typed by a person: must reach the server only through the secre
     "Company",
     "ScreenshotBucket",
     "AllowAwsUsers",
+    "EmployeesFile",
     "GitHubToken",
     "AiModel",
     "AiApiKey",
@@ -56,10 +58,37 @@ def test_the_servers_role_can_only_read():
     assert principal == {"Service": "ec2.amazonaws.com"}
     managed = {arn["Fn::Sub"].rsplit("/", 1)[1] for arn in props["ManagedPolicyArns"]}
     assert managed == {"SecurityAudit", "AmazonSSMManagedInstanceCore"}
-    [inline] = props["Policies"]
-    [statement] = inline["PolicyDocument"]["Statement"]
+    own_secret, employees = props["Policies"]
+    [statement] = own_secret["PolicyDocument"]["Statement"]
     assert statement["Action"] == "secretsmanager:GetSecretValue"
     assert statement["Resource"] == {"Ref": "Settings"}  # its own secret, nothing else
+
+    # The employee list: only when one is given, and only that one S3 object.
+    condition, policy, otherwise = employees["Fn::If"]
+    assert condition == "HasEmployeesFile"
+    assert otherwise == {"Ref": "AWS::NoValue"}
+    [statement] = policy["PolicyDocument"]["Statement"]
+    assert statement["Action"] == "s3:GetObject"
+    arn, values = statement["Resource"]["Fn::Sub"]
+    assert arn == "arn:${AWS::Partition}:s3:::${Path}"
+    assert values["Path"]["Fn::Select"][1]["Fn::Split"] == ["s3://", {"Ref": "EmployeesFile"}]
+
+
+@pytest.mark.parametrize(
+    ("value", "allowed"),
+    [
+        ("", True),
+        ("s3://example-hr/compliancelens/employees.csv", True),
+        ("s3://example-hr/employees.csv", True),
+        ("s3://example-hr/*", False),  # never a whole bucket
+        ("s3://example-hr/employees.txt", False),
+        ("https://example.com/employees.csv", False),
+        ("s3://Example_HR/employees.csv", False),
+    ],
+)
+def test_the_employee_list_is_one_csv_in_s3(value, allowed):
+    pattern = TEMPLATE["Parameters"]["EmployeesFile"]["AllowedPattern"]
+    assert bool(re.fullmatch(pattern, value)) is allowed
 
 
 def test_nothing_can_connect_in():
@@ -75,6 +104,29 @@ def test_the_server_uses_imdsv2_and_an_encrypted_disk():
     assert server["MetadataOptions"]["HttpPutResponseHopLimit"] == 2
     [disk] = server["BlockDeviceMappings"]
     assert disk["Ebs"]["Encrypted"] is True
+
+
+def test_the_stack_waits_for_the_setup_and_hears_about_failures():
+    wait = RESOURCES["SetupDone"]
+    assert wait["Type"] == "AWS::CloudFormation::WaitCondition"
+    assert wait["DependsOn"] == "Server"
+    assert wait["Properties"]["Handle"] == {"Ref": "SetupDoneHandle"}
+    assert int(wait["Properties"]["Timeout"]) >= 30 * 60
+    script = RESOURCES["Server"]["Properties"]["UserData"]["Fn::Base64"]["Fn::Sub"]
+    assert "'${SetupDoneHandle}'" in script
+    assert "trap 'signal FAILURE" in script and "' ERR" in script
+    assert script.rstrip().splitlines()[-1].strip().startswith("signal SUCCESS")
+
+
+def test_a_vpc_of_your_own_or_the_default_one():
+    params = TEMPLATE["Parameters"]
+    assert params["VpcId"]["Default"] == params["SubnetId"]["Default"] == ""
+    assert re.fullmatch(params["SubnetId"]["AllowedPattern"], "subnet-0123456789abcdef0")
+    assert not re.fullmatch(params["SubnetId"]["AllowedPattern"], "vpc-0123456789abcdef0")
+    assert "VpcAndSubnetTogether" in TEMPLATE["Rules"]
+    server = RESOURCES["Server"]["Properties"]
+    group = RESOURCES["ServerSecurityGroup"]["Properties"]
+    assert server["SubnetId"]["Fn::If"][0] == group["VpcId"]["Fn::If"][0] == "HasNetwork"
 
 
 def test_user_data_holds_no_free_text():
@@ -184,6 +236,21 @@ def test_a_value_with_a_line_break_is_refused(app):
     assert done.returncode != 0
     assert "DASHBOARD_PASSWORD contains a line break" in done.stderr
     assert (app / ".env").read_text() == ""  # the empty file from the start, nothing more
+
+
+def test_no_employee_list_is_skipped(app):
+    done = run_setup(app, SECRET, steps="employees")
+    assert done.returncode == 0, done.stderr
+    assert "no employee list" in done.stdout
+    assert not (app / "data" / "employees.csv").exists()
+
+
+def test_an_employee_list_that_is_not_s3_is_refused(app):
+    for source in ("https://example.com/e.csv", "s3://b/$(touch pwned).csv"):
+        done = run_setup(app, {**SECRET, "employees_file": source}, steps="employees")
+        assert done.returncode == 2
+        assert "must be an s3://bucket/key.csv address" in done.stdout
+    assert not list(app.parent.rglob("pwned"))
 
 
 def test_an_unknown_step_stops_the_setup(app):

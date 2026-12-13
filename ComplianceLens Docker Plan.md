@@ -104,6 +104,12 @@ account ID in this file: the repository is public.
 - Saved AWS console logins last ~12 hours (stage 4): log in just before the test.
 - AWS cost (stage 5): a small instance for a few hours costs cents; terminate it after.
 
+- **Stage 6 completed in code (Dec 12):** the stack now waits for the setup (a wait
+  condition: `CREATE_COMPLETE` only once the dashboard answers; a failed setup fails the
+  stack with the line that broke); optional employee list from one S3 object, read again
+  before each daily audit (the last manual step, now optional); optional VPC and subnet;
+  2 GB swap, log rotation; one-command changes and updates (`STEPS=... server-setup.sh`).
+  Tested offline: `cfn-lint`, `shellcheck`, the steps and both signals in Ubuntu 24.04.
 - **Status (Dec 12):** stages 5 and 6 were never run live. The demo server (Dec 1–11) was
   built by hand without Docker (venv, systemd, Caddy for HTTPS) and is deleted; its real
   steps are in `compliance-lens/docs/aws-live-server.md`. Stage 7 was not started.

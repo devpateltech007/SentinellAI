@@ -4,7 +4,8 @@
 # form's values, a small Ubuntu server with NO inbound port, and (optional) a policy that
 # lets one IAM user open the dashboard through AWS Session Manager. The server then
 # installs Docker, builds ComplianceLens from GitHub, starts the dashboard and audits
-# every day at 06:00 UTC. Guide: deploy/aws/README.md.
+# every day at 06:00 UTC. The stack finishes only when the dashboard answers, and fails
+# if the setup does. Guide: deploy/aws/README.md.
 #
 # Plain YAML (long-form functions, no !Ref tags) so tests can read it.
 
@@ -16,11 +17,11 @@ Metadata:
   AWS::CloudFormation::Interface:
     ParameterGroups:
       - Label: { default: What to audit }
-        Parameters: [Company, GitHubOrg, GitHubRepo, GitHubBranch, ScreenshotBucket, AllowAwsUsers]
+        Parameters: [Company, GitHubOrg, GitHubRepo, GitHubBranch, EmployeesFile, AllowAwsUsers, ScreenshotBucket]
       - Label: { default: Keys and passwords (stored in Secrets Manager) }
         Parameters: [GitHubToken, AiModel, AiApiKey, DashboardPassword]
       - Label: { default: Access and server }
-        Parameters: [SessionUser, InstanceType, SourceRepo, SourceRef, UbuntuAmi]
+        Parameters: [SessionUser, InstanceType, VpcId, SubnetId, SourceRepo, SourceRef, UbuntuAmi]
 
 Parameters:
   Company:
@@ -44,6 +45,11 @@ Parameters:
     Type: String
     Default: ""
     Description: Optional. Not used on the server yet (no screenshots there).
+  EmployeesFile:
+    Type: String
+    Default: ""
+    Description: Optional. s3://bucket/key.csv of the employee list (HR-01), read again before every daily audit. Empty = put data/employees.csv on the server by hand.
+    AllowedPattern: "^$|^s3://[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]/[A-Za-z0-9!_.*()/-]+\\.csv$"
   AllowAwsUsers:
     Type: String
     Default: ""
@@ -75,6 +81,16 @@ Parameters:
     Type: String
     Default: t4g.small
     AllowedValues: [t4g.small, t4g.medium]
+  VpcId:
+    Type: String
+    Default: ""
+    Description: Optional, with SubnetId. Empty = the region's default VPC.
+    AllowedPattern: "^$|^vpc-([0-9a-f]{8}|[0-9a-f]{17})$"
+  SubnetId:
+    Type: String
+    Default: ""
+    Description: Optional, with VpcId. A subnet of that VPC with outbound internet (a public IP or a NAT gateway).
+    AllowedPattern: "^$|^subnet-([0-9a-f]{8}|[0-9a-f]{17})$"
   SourceRepo:
     Type: String
     Default: https://github.com/devpateltech007/SentinellAI.git
@@ -91,6 +107,23 @@ Parameters:
 Conditions:
   HasSessionUser:
     Fn::Not: [{ Fn::Equals: [{ Ref: SessionUser }, ""] }]
+  HasEmployeesFile:
+    Fn::Not: [{ Fn::Equals: [{ Ref: EmployeesFile }, ""] }]
+  HasNetwork:
+    Fn::Not: [{ Fn::Equals: [{ Ref: SubnetId }, ""] }]
+
+Rules:
+  VpcAndSubnetTogether:
+    Assertions:
+      - Assert:
+          Fn::Or:
+            - Fn::And:
+                - { Fn::Equals: [{ Ref: VpcId }, ""] }
+                - { Fn::Equals: [{ Ref: SubnetId }, ""] }
+            - Fn::And:
+                - { Fn::Not: [{ Fn::Equals: [{ Ref: VpcId }, ""] }] }
+                - { Fn::Not: [{ Fn::Equals: [{ Ref: SubnetId }, ""] }] }
+        AssertDescription: Give both VpcId and SubnetId, or neither (the default VPC).
 
 Resources:
   Settings:
@@ -106,6 +139,7 @@ Resources:
           aws_region: { Ref: AWS::Region }
           screenshot_bucket: { Ref: ScreenshotBucket }
           allow_aws: { Ref: AllowAwsUsers }
+          employees_file: { Ref: EmployeesFile }
           github_token: { Ref: GitHubToken }
           ai_model: { Ref: AiModel }
           ai_api_key: { Ref: AiApiKey }
@@ -132,6 +166,19 @@ Resources:
               - Effect: Allow
                 Action: secretsmanager:GetSecretValue
                 Resource: { Ref: Settings }
+        - Fn::If:
+            - HasEmployeesFile
+            - PolicyName: read-employee-list
+              PolicyDocument:
+                Version: "2012-10-17"
+                Statement:
+                  - Effect: Allow
+                    Action: s3:GetObject
+                    Resource:
+                      Fn::Sub:
+                        - arn:${AWS::Partition}:s3:::${Path}
+                        - Path: { Fn::Select: [1, { Fn::Split: ["s3://", { Ref: EmployeesFile }] }] }
+            - { Ref: AWS::NoValue }
 
   ServerProfile:
     Type: AWS::IAM::InstanceProfile
@@ -140,8 +187,11 @@ Resources:
 
   ServerSecurityGroup:
     Type: AWS::EC2::SecurityGroup
+    Metadata:
+      cfn-lint: { config: { ignore_checks: [W1030] } } # VpcId is used only when it is given
     Properties:
       GroupDescription: ComplianceLens server - no inbound access (Session Manager only)
+      VpcId: { Fn::If: [HasNetwork, { Ref: VpcId }, { Ref: AWS::NoValue }] }
       # No SecurityGroupIngress: nothing can connect in. Outbound stays open (GitHub,
       # AWS APIs, the AI provider, package updates).
 
@@ -152,6 +202,7 @@ Resources:
       InstanceType: { Ref: InstanceType }
       IamInstanceProfile: { Ref: ServerProfile }
       SecurityGroupIds: [{ "Fn::GetAtt": [ServerSecurityGroup, GroupId] }]
+      SubnetId: { Fn::If: [HasNetwork, { Ref: SubnetId }, { Ref: AWS::NoValue }] }
       MetadataOptions:
         HttpTokens: required # IMDSv2 only
         HttpPutResponseHopLimit: 2
@@ -163,12 +214,19 @@ Resources:
       UserData:
         Fn::Base64:
           # Only the template's own checked values go into this script (repository,
-          # branch or tag, the secret's ARN, the region); the form's free text is read
-          # from the secret by server-setup.sh.
+          # branch or tag, the secret's ARN, the region, the wait handle's URL made by
+          # AWS); the form's free text is read from the secret by server-setup.sh.
+          # The last line tells the stack the setup worked; any failure tells it why not.
           Fn::Sub: |
             #!/bin/bash
             set -euo pipefail
             exec >>/var/log/compliancelens-setup.log 2>&1
+            signal() {
+              curl -fsS -X PUT -H 'Content-Type:' --retry 5 \
+                --data-binary "{\"Status\":\"$1\",\"UniqueId\":\"setup\",\"Reason\":\"$2\",\"Data\":\"$2\"}" \
+                '${SetupDoneHandle}' || true
+            }
+            trap 'signal FAILURE "setup failed at line $LINENO: sudo tail -50 /var/log/compliancelens-setup.log"' ERR
             echo "ComplianceLens setup started $(date -u)"
             git clone --depth 1 --branch '${SourceRef}' '${SourceRepo}' /opt/compliancelens
             export APP_DIR=/opt/compliancelens/compliance-lens
@@ -176,6 +234,18 @@ Resources:
             export AWS_DEFAULT_REGION='${AWS::Region}'
             bash "$APP_DIR/deploy/aws/server-setup.sh"
             echo "ComplianceLens setup finished $(date -u)"
+            signal SUCCESS "the dashboard is up"
+
+  SetupDoneHandle:
+    Type: AWS::CloudFormation::WaitConditionHandle
+
+  SetupDone:
+    Type: AWS::CloudFormation::WaitCondition
+    DependsOn: Server
+    Properties:
+      Handle: { Ref: SetupDoneHandle }
+      Count: 1
+      Timeout: "2700" # 45 minutes; the setup takes about 10-15
 
   SessionAccess:
     Type: AWS::IAM::Policy
@@ -208,9 +278,9 @@ Outputs:
         --document-name AWS-StartPortForwardingSession
         --parameters '{"portNumber":["8000"],"localPortNumber":["8001"]}'
   OpenShell:
-    Description: A shell on the server (setup log - sudo tail -f /var/log/compliancelens-setup.log).
+    Description: A shell on the server (setup log - sudo tail -f /var/log/compliancelens-setup.log; daily audits - /var/log/compliancelens-audit.log).
     Value:
       Fn::Sub: aws ssm start-session --region ${AWS::Region} --target ${Server}
   SettingsSecret:
-    Description: Change values here, then run server-setup.sh's config and secrets steps again.
+    Description: Change values here, then run server-setup.sh's config, secrets and employees steps again (see the README).
     Value: { Ref: Settings }
